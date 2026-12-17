@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NamLooper — interface prototype</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--surface:#191d25;--line:#303641;--muted:#929baa;--text:#e6eaf1;--accent:#a7d9bf;--red:#ef8596;--amber:#e5bc79}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:24px}header,.top,.controls,.lane-head,.foot,.keys{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:22px}h1{font-size:25px;letter-spacing:.1em;margin:0}h2{font-size:14px;margin:0;letter-spacing:.06em}.sub,.muted,small{color:var(--muted)}.pill{border:1px solid var(--line);border-radius:99px;padding:6px 11px;color:var(--muted);font-size:11px}.surface{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}.top{justify-content:space-between}.fields{display:flex;gap:12px;flex-wrap:wrap;align-items:center}label{font-size:11px;display:grid;gap:5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}input,select,button{font:inherit;background:#232832;color:var(--text);border:1px solid #3c4451;border-radius:7px;padding:8px 10px}input[type=number]{width:76px}button{cursor:pointer;white-space:nowrap}button:hover{border-color:var(--accent)}button:disabled{opacity:.38;cursor:not-allowed}.primary{background:var(--accent);color:#102319;border-color:var(--accent);font-weight:700}.danger{color:var(--red)}.clock{font-variant-numeric:tabular-nums;font-size:32px;font-weight:600;letter-spacing:.04em}.meter{display:flex;gap:5px;margin:12px 0 0}.beat{height:5px;flex:1;background:#383f4d;border-radius:4px}.beat.on{background:var(--accent)}.lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lane{background:#1d222b;border:1px solid var(--line);border-radius:10px;padding:13px;min-width:0}.lane.selected{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}.lane-head{justify-content:space-between}.name{font-weight:650;font-size:15px}.status{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.06em}.status.playing{color:var(--accent)}.status.armed{color:var(--amber)}.status.recording{color:var(--red)}.timeline{height:32px;border:1px solid #353d4a;background:#12161d;border-radius:5px;margin:12px 0;overflow:hidden;position:relative}.timeline .fill{height:100%;background:#344f46;position:absolute;left:0;top:0}.timeline .note{position:absolute;background:#91c9ad;height:3px;border-radius:2px;opacity:.85}.timeline .playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--accent)}.lane.recording .timeline .fill{background:#633842}.lane.recording .timeline .playhead{background:var(--red)}.controls{gap:6px}.controls label{margin-left:auto;display:flex;align-items:center;gap:6px}.controls input{width:62px;padding:6px}.controls button{padding:7px 9px;font-size:12px}.rec{color:var(--red)}.rec.active{background:#61313e;border-color:var(--red)}.foot{justify-content:space-between;margin-top:12px}.keys{gap:3px;position:relative;align-items:stretch}.key{height:62px;width:45px;background:#dce3e8;color:#18202b;border:1px solid #111;border-radius:0 0 5px 5px;display:flex;align-items:end;justify-content:center;padding:5px;font-weight:700;touch-action:none;user-select:none}.key.sharp{background:#292f3a;color:#f1f4f8;height:45px}.key.down{background:var(--accent);color:#102319}.notice{font-size:12px;line-height:1.6;color:var(--muted)}#message{color:var(--amber);min-height:20px}a{color:var(--accent)}@media(max-width:650px){main{padding:12px}.lanes{grid-template-columns:1fr}.clock{font-size:25px}.key{width:34px}.surface{padding:12px}.controls label{margin-left:0}}
+</style>
+</head>
+<body><main>
+<header><div><h1>NAMLOOPER</h1><div class="sub">MIDI loop station · interface study 01</div></div><span class="pill">BROWSER SIMULATOR · NOT A VST</span></header>
+<section class="surface">
+ <div class="top"><div><div id="clock" class="clock">01 : 01</div><div id="transportStatus" class="sub">Transport stopped</div></div>
+ <div class="fields"><label>Tempo<input type="number" id="bpm" min="30" max="300" value="120"></label><label>Meter<select id="meter"><option>4/4</option><option>3/4</option><option>5/4</option><option>7/8</option><option>6/8</option><option>2/4</option></select></label><button id="play" class="primary">▶ Play</button><button id="panic" class="danger">Panic</button></div></div>
+ <div id="beats" class="meter"></div>
+</section>
+<section class="surface"><div class="top" style="margin-bottom:14px"><h2>INSTRUMENT LANES</h2><button id="add">+ Add lane</button></div><div id="lanes" class="lanes"></div><div class="foot"><span class="muted">Arm → next bar → record one take → automatic playback</span><span id="message" role="status"></span></div></section>
+<section class="surface"><div class="top"><h2>LIVE INPUT</h2><div class="muted" id="inputTarget">Lane 01 · Piano</div></div><p class="notice">Play the on-screen keys or use A W S E D F T G Y H U J K. You can change the selected lane while other loops play. Each lane uses a simple synthetic preview voice.</p><div class="keys" id="keys"></div><p class="notice">This prototype uses the browser's clock and Web Audio for auditioning. The native plug-in uses REAPER transport and external VST instruments. MIDI pad mappings are represented here by keyboard shortcuts 1–9 (lane arm).</p></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const voices=['Piano','Bass','Pad','Lead','Pluck','Organ','Keys','Strings','Synth'];
+let lanes=[], selected=0, running=false, position=0,lastTime=0, activeRecord=-1, ac=null, bpm=120, n=4,d=4, messageUntil=0;
+const held=new Map(), synth=new Map();
+function barLength(){return n*4/d}
+function duration(l){return l.bars*barLength()}
+function alertMessage(s){$('message').textContent=s;messageUntil=performance.now()+4500}
+function newLane(){let i=lanes.length;return {name:voices[i%voices.length],bars:4,mode:'empty',events:[],undo:null,draft:[],start:0,origin:0,length:0,muted:false,cursor:0,lastPhase:-1,pad:36+i}}
+for(let i=0;i<4;i++)lanes.push(newLane());
+function audio(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=new C()}if(ac.state==='suspended')ac.resume().catch(()=>{});return ac}
+function soundOn(i,note,source){
+ const ctx=audio();if(!ctx)return;let key=i+':'+note+':'+source;if(synth.has(key))return;
+ const o=ctx.createOscillator(),g=ctx.createGain();o.type=['triangle','sine','sine','square','triangle','sawtooth'][i%6];o.frequency.value=440*Math.pow(2,(note-69)/12);g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(i%6===3?.025:.06,ctx.currentTime+.014);o.connect(g);g.connect(ctx.destination);o.start();synth.set(key,{o,g,i,source});
+}
+function soundOff(i,note,source){const key=i+':'+note+':'+source,v=synth.get(key);if(!v||!ac)return;synth.delete(key);let t=ac.currentTime;v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,.025);v.o.stop(t+.15)}
+function flush(i,source){for(const [key,v] of [...synth])if(v.i===i&&(!source||v.source===source)){const note=Number(key.split(':')[1]);soundOff(i,note,v.source)}}
+function resetCursor(l){l.cursor=0;l.lastPhase=-1}
+function select(i){selected=i;paint()}
+function arm(i){
+ audio();if(activeRecord===i){cancel();return}if(activeRecord>=0)cancel();
+ selected=i;const l=lanes[i];l.mode='armed';l.start=running?Math.ceil((position+0.00001)/barLength())*barLength():0;activeRecord=i;alertMessage(running?'Armed for next bar':'Armed — start transport');paint()
+}
+function cancel(){if(activeRecord<0)return;let i=activeRecord,l=lanes[i];l.mode=l.events.length?(l.muted?'muted':'playing'):'empty';l.draft=[];resetCursor(l);activeRecord=-1;alertMessage('Recording cancelled; previous take kept');paint()}
+function recordStart(i){const l=lanes[i];flush(i,'loop');l.mode='recording';l.draft=[];l.recordLength=duration(l);alertMessage('Recording lane '+(i+1))}
+function complete(i){
+ const l=lanes[i], len=l.recordLength;
+ const notes=new Set();for(const e of l.draft)e.on?notes.add(e.note):notes.delete(e.note);for(const note of notes)l.draft.push({t:len-.0001,note,on:false});
+ l.undo={events:l.events,origin:l.origin,length:l.length,muted:l.muted};l.events=l.draft;l.draft=[];l.origin=l.start;l.length=len;l.mode=l.muted?'muted':'playing';l.lastPhase=-1;l.cursor=0;activeRecord=-1;alertMessage('Lane '+(i+1)+' captured')
+}
+function toggleMute(i){let l=lanes[i];if(i===activeRecord)return;l.muted=!l.muted;l.mode=l.events.length?(l.muted?'muted':'playing'):'empty';flush(i,'loop');resetCursor(l);paint()}
+function undo(i){let l=lanes[i];if(!l.undo||i===activeRecord)return;flush(i,'loop');Object.assign(l,l.undo);l.undo=null;l.mode=l.events.length?(l.muted?'muted':'playing'):'empty';resetCursor(l);paint()}
+function clear(i){let l=lanes[i];if(i===activeRecord)cancel();flush(i,'loop');l.undo={events:l.events,origin:l.origin,length:l.length,muted:l.muted};l.events=[];l.length=0;l.mode='empty';resetCursor(l);paint()}
+function inputOn(note,source){if(held.has(source))return;let i=selected;held.set(source,{i,note});soundOn(i,note,'live');let l=lanes[i];if(l.mode==='recording')l.draft.push({t:clamp(position-l.start,0,l.recordLength-.0001),note,on:true});updateKeys()}
+function inputOff(source){const h=held.get(source);if(!h)return;held.delete(source);soundOff(h.i,h.note,'live');let l=lanes[h.i];if(l.mode==='recording'&&l.draft.some(e=>e.note===h.note&&e.on))l.draft.push({t:clamp(position-l.start,0,l.recordLength-.0001),note:h.note,on:false});updateKeys()}
+function togglePlay(){audio();if(running){running=false;if(activeRecord>=0&&lanes[activeRecord].mode==='recording')cancel();lanes.forEach((l,i)=>{flush(i,'loop');resetCursor(l)});}else{running=true;lastTime=performance.now();if(activeRecord>=0)lanes[activeRecord].start=Math.ceil(position/barLength())*barLength();}paint()}
+function panic(){cancel();for(const src of [...held.keys()])inputOff(src);lanes.forEach((l,i)=>{flush(i);resetCursor(l)});running=false;alertMessage('Transport stopped; voices released');paint()}
+function frame(now){
+ if(running){position+=(now-lastTime)/1000*bpm/60;lastTime=now;
+  if(activeRecord>=0){let i=activeRecord,l=lanes[i];if(l.mode==='armed'&&position>=l.start)recordStart(i);if(l.mode==='recording'&&position>=l.start+l.recordLength)complete(i);}
+  lanes.forEach((l,i)=>{if(l.muted||l.mode==='recording'||!l.events.length||!l.length)return;
+    const phase=((position-l.origin)%l.length+l.length)%l.length;
+    if(l.lastPhase<0){l.cursor=0;if(phase>.12)while(l.cursor<l.events.length&&l.events[l.cursor].t<phase)l.cursor++;}
+    else if(phase<l.lastPhase){flush(i,'loop');l.cursor=0;}
+    while(l.cursor<l.events.length&&l.events[l.cursor].t<=phase){const e=l.events[l.cursor++];e.on?soundOn(i,e.note,'loop'):soundOff(i,e.note,'loop')}l.lastPhase=phase;
+  });
+ }
+ if(now>messageUntil)$('message').textContent='';
+ updateTransport();updateLanes();requestAnimationFrame(frame)
+}
+function updateTransport(){let bar=Math.floor(position/barLength())+1,beat=Math.floor((position%barLength())/(4/d))+1;$('clock').textContent=String(bar).padStart(2,'0')+' : '+String(beat).padStart(2,'0');$('transportStatus').textContent=running?'Transport playing':'Transport stopped';$('play').textContent=running?'■ Stop':'▶ Play';$('meter').disabled=running;$('beats').replaceChildren(...Array.from({length:n},(_,i)=>{let e=document.createElement('span');e.className='beat'+(running&&i===beat-1?' on':'');return e}))}
+function paint(){
+ const root=$('lanes');root.replaceChildren();
+ lanes.forEach((l,i)=>{
+  let el=document.createElement('article');el.className='lane';el.id='lane-'+i;
+  el.innerHTML='<div class="lane-head"><div><span class="muted">CH '+String(i+1).padStart(2,'0')+'</span> <span class="name"></span></div><span class="status"></span></div><div class="timeline"><div class="fill"></div><div class="marks"></div><div class="playhead"></div></div><div class="controls"><button data-action="select">Select</button><button class="rec" data-action="arm">● Arm</button><button data-action="mute">Mute</button><button data-action="undo">Undo</button><button data-action="clear">Clear</button><label>Bars<input type="number" min="1" max="128" value="'+l.bars+'"></label></div>';
+  el.querySelector('.name').textContent=l.name;el.querySelector('input').addEventListener('change',e=>{l.bars=clamp(Number(e.target.value)||4,1,128);e.target.value=l.bars});
+  const actions={select:()=>select(i),arm:()=>arm(i),mute:()=>toggleMute(i),undo:()=>undo(i),clear:()=>clear(i)};el.querySelectorAll('button').forEach(b=>b.onclick=actions[b.dataset.action]);root.append(el)
+ });
+ $('inputTarget').textContent='Lane '+String(selected+1).padStart(2,'0')+' · '+lanes[selected].name;$('add').disabled=lanes.length>=16;updateTransport();updateLanes()
+}
+function updateLanes(){lanes.forEach((l,i)=>{
+ const el=$('lane-'+i);if(!el)return;el.className='lane '+l.mode+(selected===i?' selected':'');
+ const st=el.querySelector('.status');st.className='status '+l.mode;st.textContent=l.mode.toUpperCase()+(l.mode==='armed'&&!running?' / WAIT':'');
+ let phase=l.mode==='recording'?clamp((position-l.start)/l.recordLength,0,1):l.length?((position-l.origin)%l.length+l.length)%l.length/l.length:0;
+ el.querySelector('.fill').style.width=phase*100+'%';el.querySelector('.playhead').style.left=phase*100+'%';
+ const a=l.mode==='recording'?l.draft:l.events, len=l.mode==='recording'?l.recordLength:l.length;
+ const notes=el.querySelector('.marks');const signature=a.length+':'+(len||0)+':'+l.mode;
+ if(notes.dataset.signature!==signature){notes.dataset.signature=signature;notes.replaceChildren();if(len>0)for(const e of a){if(!e.on)continue;let mark=document.createElement('span');mark.className='note';mark.style.left=(e.t/len*100)+'%';mark.style.width='4px';mark.style.top=(4+(e.note%8)*3)+'px';notes.append(mark)}}
+ const rec=el.querySelector('[data-action=arm]');rec.classList.toggle('active',i===activeRecord);rec.textContent=i===activeRecord?'× Cancel':'● Arm';
+ el.querySelector('[data-action=mute]').textContent=l.muted?'Unmute':'Mute';el.querySelector('[data-action=mute]').disabled=i===activeRecord;
+ el.querySelector('[data-action=undo]').disabled=!l.undo||i===activeRecord;el.querySelector('input').disabled=i===activeRecord;
+})}
+const keyMap='awsedftgyhujk';const pitches=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B','C'];
+for(let i=0;i<keyMap.length;i++){let k=document.createElement('button');k.className='key'+(pitches[i].includes('♯')?' sharp':'');k.textContent=keyMap[i].toUpperCase();k.title=pitches[i];k.dataset.note=60+i;k.addEventListener('pointerdown',e=>{e.preventDefault();k.setPointerCapture(e.pointerId);inputOn(60+i,'p'+e.pointerId)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])k.addEventListener(ev,e=>inputOff('p'+e.pointerId));$('keys').append(k)}
+function updateKeys(){document.querySelectorAll('.key').forEach(k=>k.classList.toggle('down',[...held.values()].some(h=>h.note===Number(k.dataset.note))))}
+window.addEventListener('keydown',e=>{if(e.repeat||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;let k=e.key.toLowerCase(),i=keyMap.indexOf(k);if(i>=0){e.preventDefault();inputOn(60+i,'k'+k)}else if(/^[1-9]$/.test(k)&&Number(k)<=lanes.length){e.preventDefault();arm(Number(k)-1)}else if(k===' '){e.preventDefault();togglePlay()}});
+window.addEventListener('keyup',e=>inputOff('k'+e.key.toLowerCase()));window.addEventListener('blur',()=>{for(const key of [...held.keys()])inputOff(key)});
+$('play').onclick=togglePlay;$('panic').onclick=panic;$('add').onclick=()=>{if(lanes.length<16){lanes.push(newLane());paint()}};
+$('bpm').onchange=e=>{bpm=clamp(Number(e.target.value)||120,30,300);e.target.value=bpm};
+$('meter').onchange=e=>{if(running)return;[n,d]=e.target.value.split('/').map(Number);position=0;lanes.forEach(resetCursor);paint()};
+paint();requestAnimationFrame(frame);
+</script>
+</body></html>

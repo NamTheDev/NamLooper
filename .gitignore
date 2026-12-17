@@ -1,0 +1,10 @@
+/.buildtools/
+/build/
+/build-*/
+/vendor/
+/tests/host/
+/open-demo.lua
+/open-demo-result.txt
+*.vst3/
+*.so
+*.o
