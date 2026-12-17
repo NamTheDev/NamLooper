@@ -18,4 +18,8 @@ Offline engine and host integration checks passed during development; live perfo
 
 ## License
 
-No license for NamLooper's own source has been designated yet. Do not assume permission to redistribute. JUCE's licensing terms are separate.
+NamLooper's original source code and documentation are available under the [MIT License](LICENSE).
+
+JUCE 8.0.12 is an external dependency and is not covered by NamLooper's MIT license. JUCE is dual-licensed under AGPL-3.0 and the [commercial JUCE 8 license](https://juce.com/legal/juce-8-licence/); see the [pinned JUCE license](https://github.com/juce-framework/JUCE/blob/8.0.12/LICENSE.md).
+
+If you distribute a compiled plugin containing JUCE under its open-source terms, the combined work must comply with AGPLv3, including corresponding-source and notice requirements. A suitable commercial JUCE license may be required for distribution outside those terms. No compiled plugin binaries or vendored JUCE code are distributed by this repository.
