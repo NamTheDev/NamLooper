@@ -1,0 +1,96 @@
+name: Commit Message Format
+
+on:
+  workflow_call:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Commit Messages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full commit history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check newly introduced commit messages
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          # Adapted from NamTheDev/NamBot's commit-message-format workflow.
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
+              event = json.load(handle)
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+              base = event["pull_request"]["base"]["sha"]
+              head = event["pull_request"]["head"]["sha"]
+          else:
+              head = event["after"]
+              default = event["repository"]["default_branch"]
+              if event["ref"] == "refs/heads/" + default:
+                  base = event.get("before", "")
+              else:
+                  # Check all commits not yet on main, not just the last push.
+                  # A later good commit must not hide an earlier bad commit.
+                  base = git("rev-parse", "--verify", "refs/remotes/origin/" + default)
+
+          if set(head) == {"0"}:
+              sys.exit(0)  # Branch deletion has no new commits.
+          revision = head if not base or set(base) == {"0"} else f"{base}..{head}"
+          commits = git("rev-list", "--reverse", "--no-merges", revision).splitlines()
+
+          def validate(message):
+              lines = message.rstrip("\n").splitlines()
+              if len(lines) < 5:
+                  return "Expected subject, blank line, date, blank line, and bullet details"
+              if not re.fullmatch(r"[A-Z][A-Za-z0-9_-]*: [A-Z].*", lines[0]):
+                  return "Subject must be '<CapitalizedType>: <Capitalized message>'"
+              if lines[1] or lines[3]:
+                  return "Subject, date, and details must be separated by blank lines"
+              if not re.fullmatch(r"\d{2}-\d{2}-\d{4}", lines[2]):
+                  return "Date must be DD-MM-YYYY"
+              try:
+                  datetime.datetime.strptime(lines[2], "%d-%m-%Y")
+              except ValueError:
+                  return "Date must be a real calendar date"
+              bullet_seen = False
+              for line in lines[4:]:
+                  if line.startswith("- ") and line[2:].strip():
+                      bullet_seen = True
+                  elif line.startswith(("  ", "\t")) and line.strip() and bullet_seen:
+                      continue
+                  else:
+                      return "Details must be nonempty '- ' bullets (continuations may be indented)"
+              if not bullet_seen:
+                  return "At least one detail bullet is required"
+              return None
+
+          failed = False
+          for sha in commits:
+              message = git("log", "-1", "--format=%B", sha)
+              error = validate(message)
+              if error:
+                  failed = True
+                  print(f"::error title=Invalid commit {sha[:8]}::{error}")
+              else:
+                  print(f"PASS {sha[:8]}: {message.splitlines()[0]}")
+          if failed:
+              sys.exit(1)
+          print(f"All {len(commits)} new non-merge commit(s) passed.")
+          PY
